@@ -200,6 +200,7 @@ section h2 { font-size: 14px; line-height: 18px; font-weight: 600; letter-spacin
 .day:last-child { padding-bottom: 0; }
 .day-h { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; min-height: 24px; }
 .day-h .name { font-weight: 600; text-transform: capitalize; }
+.day-note { font-weight: 400; text-transform: none; font-size: 12px; letter-spacing: 0.32px; color: var(--text-helper); margin-left: 4px; }
 .badge { font-size: 12px; line-height: 16px; letter-spacing: 0.32px; border-radius: 12px; padding: 4px 8px; display: inline-flex; align-items: center; gap: 4px; }
 .badge.good { color: var(--tag-green); background: var(--tag-green-bg); }
 .badge.warn { color: var(--tag-gray); background: var(--tag-gray-bg); }
@@ -818,11 +819,24 @@ function renderRain(data, now) {
   $('rainNote').classList.toggle('hidden', !data.some(d => d && d.isProb));
 }
 
+function restOfDay(d, now) {
+  const a = Math.floor(now / H) * H, e = new Date(now); e.setHours(24, 0, 0, 0);
+  const temps = d.points.filter(p => p.t >= a && p.t < e.getTime() && p.temp != null).map(p => p.temp);
+  if (!temps.length) return null;
+  const out = { min: Math.min(...temps), max: Math.max(...temps), cat: d.daily[dayKey(now)].cat, mm: 0 };
+  if (d.isProb) { const p = probIn(d.prob, a, e.getTime()); out.prob = p; out.wet = (p || 0) >= 50; }
+  else out.mm = rainIn(d.precip, a, e.getTime()) || 0;
+  return out;
+}
+
 function renderDays(data, now) {
   const keys = [];
   for (let i = 0; i < 7; i++) { const d = new Date(now); d.setDate(d.getDate() + i); keys.push(dayKey(d)); }
   $('days').innerHTML = keys.map((k, idx) => {
-    const ds = data.map(d => d && d.daily[k] && isFinite(d.daily[k].max) ? d.daily[k] : null);
+    // Today: Yr only publishes from the current hour on, while AM and ECMWF start at 00:00.
+    // Compare all sources over the same window (now → midnight) so past hours don't skew the verdict.
+    const ds = idx === 0 ? data.map(d => d && d.daily[k] ? restOfDay(d, now) : null)
+                         : data.map(d => d && d.daily[k] && isFinite(d.daily[k].max) ? d.daily[k] : null);
     const have = ds.filter(Boolean);
     if (!have.length) return '';
     let badge = '';
@@ -839,7 +853,7 @@ function renderDays(data, now) {
       if (!d) return `<div class="drow miss"><i class="dot ${s.cls}"></i><span class="lbl">${s.name}</span><span class="emo">·</span><span class="tt">n.d.</span><span class="mm"></span></div>`;
       return `<div class="drow"><i class="dot ${s.cls}"></i><span class="lbl">${s.name}</span><span class="emo" title="${d.cat ? LABEL[d.cat] : ''}">${emo(d.cat, false)}</span><span class="tt"><span class="lo">${r0(d.min)}°</span> / <strong>${r0(d.max)}°</strong></span><span class="mm">${d.prob != null ? d.prob + '%' : d.mm >= 0.1 ? r1(d.mm) + ' mm' : '—'}</span></div>`;
     }).join('');
-    return `<div class="day"><div class="day-h"><span class="name">${fmtDay(k, idx)}</span>${badge}</div>${rows}</div>`;
+    return `<div class="day"><div class="day-h"><span class="name">${fmtDay(k, idx)}${idx === 0 ? ` <span class="day-note">da ora a mezzanotte</span>` : ''}</span>${badge}</div>${rows}</div>`;
   }).join('');
 }
 
