@@ -652,7 +652,7 @@ function outfit(c) {
   }
   const rainy = c.wetVotes >= 2 || (c.mm != null && c.mm >= 0.5);
   const maybeRain = !rainy && c.wetVotes === 1;
-  if (rainy) { add('Pioggia', 'Giacca antipioggia leggera e cappellino con visiera'); notes.push('Evita il cotone: una volta bagnato resta freddo.'); }
+  if (rainy) { add('Pioggia', 'Giacca antipioggia leggera e cappellino con visiera'); }
   else if (maybeRain) add('Pioggia', 'Pioggia possibile: antivento idrorepellente in tasca o legato in vita');
   if (c.wind != null && c.wind >= 20 && f < 16 && !out.some(o => /antivento|giacca/i.test(o.text))) add('Vento', 'Gilet o giacca antivento');
   if (c.night) add('Visibilità', 'È buio: capi riflettenti e luce frontale o da braccio');
