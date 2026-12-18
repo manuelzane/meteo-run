@@ -823,7 +823,11 @@ function restOfDay(d, now) {
   const a = Math.floor(now / H) * H, e = new Date(now); e.setHours(24, 0, 0, 0);
   const temps = d.points.filter(p => p.t >= a && p.t < e.getTime() && p.temp != null).map(p => p.temp);
   if (!temps.length) return null;
-  const out = { min: Math.min(...temps), max: Math.max(...temps), cat: d.daily[dayKey(now)].cat, mm: 0 };
+  // icon from the remaining hours too (daytime ones if any are left), not the whole-day summary
+  const rest = d.points.filter(p => p.t >= a && p.t < e.getTime() && p.cat);
+  const day = rest.filter(p => { const h = new Date(p.t).getHours(); return h >= 7 && h <= 19; });
+  const tally = {}; (day.length ? day : rest).forEach(p => tally[p.cat] = (tally[p.cat] || 0) + 1);
+  const out = { min: Math.min(...temps), max: Math.max(...temps), cat: rest.length ? dominant(tally) : d.daily[dayKey(now)].cat, mm: 0 };
   if (d.isProb) { const p = probIn(d.prob, a, e.getTime()); out.prob = p; out.wet = (p || 0) >= 50; }
   else out.mm = rainIn(d.precip, a, e.getTime()) || 0;
   return out;
