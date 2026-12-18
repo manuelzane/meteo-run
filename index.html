@@ -52,6 +52,7 @@
   --tag-gray-bg: #e5e0df; --tag-gray: #3c3838;
   --tag-red-bg: #ffd7d9; --tag-red: #a2191f;
   --warning: #f1c21b; --notif-warning-bg: #fcf4d6;
+  --toggle-off: #8d8d8d;
 }
 :root[data-theme="dark"] {
     color-scheme: dark;
@@ -81,6 +82,7 @@
     --tag-gray-bg: #565151; --tag-gray: #e5e0df;
     --tag-red-bg: #a2191f; --tag-red: #ffd7d9;
     --notif-warning-bg: #393939;
+    --toggle-off: #6f6f6f;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
@@ -111,6 +113,7 @@
     --tag-gray-bg: #565151; --tag-gray: #e5e0df;
     --tag-red-bg: #a2191f; --tag-red: #ffd7d9;
     --notif-warning-bg: #393939;
+    --toggle-off: #6f6f6f;
   }
 }
 * { box-sizing: border-box; }
@@ -161,6 +164,15 @@ button:disabled { opacity: 0.25; cursor: not-allowed; background: transparent !i
 .d1 { background: var(--s1); } .d2 { background: var(--s2); } .d3 { background: var(--s3); }
 section { background: var(--layer); padding: 16px; margin-bottom: 8px; }
 section h2 { font-size: 14px; line-height: 18px; font-weight: 600; letter-spacing: 0.16px; color: var(--text-primary); margin: 0 0 16px; }
+.run-h { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+/* Carbon toggle (small) */
+.toggle { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; line-height: 18px; color: var(--text-primary); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.toggle input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.toggle-track { position: relative; width: 32px; height: 16px; border-radius: 8px; background: var(--toggle-off); transition: background 110ms; flex: none; }
+.toggle-track::after { content: ''; position: absolute; top: 3px; left: 3px; width: 10px; height: 10px; border-radius: 50%; background: #ffffff; transition: transform 110ms; }
+.toggle input:checked + .toggle-track { background: var(--selected-bg); }
+.toggle input:checked + .toggle-track::after { transform: translateX(16px); background: var(--selected-text); }
+.toggle input:focus-visible + .toggle-track { outline: 2px solid var(--focus); outline-offset: 1px; }
 .now { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--border-subtle); border: 1px solid var(--border-subtle); }
 .now .card { padding: 12px 8px 12px; background: var(--layer); text-align: left; }
 .now .src { font-size: 12px; line-height: 16px; letter-spacing: 0.32px; color: var(--text-secondary); display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; }
@@ -293,7 +305,7 @@ footer a { color: var(--link); text-decoration: none; }
   </section>
 
   <section>
-    <h2>Corsa · cosa mettersi</h2>
+    <div class="run-h"><h2>Corsa · cosa mettersi</h2><label class="toggle"><input type="checkbox" id="raceMode"><span class="toggle-track" aria-hidden="true"></span><span>Gara</span></label></div>
     <div class="cs" id="runDays" role="tablist" aria-label="Giorno della corsa"></div>
     <div class="run-hours" id="runHours" role="group" aria-label="Ora della corsa"></div>
     <div id="runDetail"></div>
@@ -581,6 +593,7 @@ function renderNow(data, now) {
 
 // ---------- running outfit ----------
 const RUN_KEY = 'runHour';
+const RACE_KEY = 'runRace';
 let runState = null;
 
 function windChill(t, v) {
@@ -614,14 +627,15 @@ function conditionsAt(data, t) {
   };
 }
 
-function outfit(c) {
-  const f = c.feels, out = [], notes = [];
+function outfit(c, race) {
+  // race: you run harder, so dress as if it were ~15° warmer instead of ~10°
+  const f = c.feels + (race ? 5 : 0), out = [], notes = [];
   const add = (part, text) => out.push({ part, text });
   if (f >= 22) {
     add('Busto', 'Canotta o maglia tecnica leggerissima');
     add('Gambe', 'Pantaloncini corti');
     add('Testa', 'Cappellino traspirante');
-    notes.push('Fa caldo: corri piano, porta acqua e scegli le ore più fresche.');
+    notes.push(race ? 'Fa caldo: parti più piano del previsto, bevi e bagnati testa e polsi a ogni ristoro.' : 'Fa caldo: corri piano, porta acqua e scegli le ore più fresche.');
   } else if (f >= 16) {
     add('Busto', 'Maglia tecnica a maniche corte');
     add('Gambe', 'Pantaloncini corti');
@@ -629,7 +643,7 @@ function outfit(c) {
     add('Busto', 'Maglia tecnica a maniche corte (o lunghe leggere se parti piano)');
     add('Gambe', 'Pantaloncini corti');
   } else if (f >= 6) {
-    add('Busto', 'Maglia tecnica a maniche lunghe');
+    add('Busto', race ? 'Maglia a maniche corte o canotta + manicotti da abbassare strada facendo' : 'Maglia tecnica a maniche lunghe');
     add('Gambe', f < 8 ? 'Calzamaglia leggera o pantaloncini con 3/4' : 'Pantaloncini o 3/4');
     if (f < 8) add('Mani', 'Guanti leggeri (facili da togliere)');
   } else if (f >= 1) {
@@ -652,9 +666,11 @@ function outfit(c) {
   }
   const rainy = c.wetVotes >= 2 || (c.mm != null && c.mm >= 0.5);
   const maybeRain = !rainy && c.wetVotes === 1;
-  if (rainy) { add('Pioggia', 'Giacca antipioggia leggera e cappellino con visiera'); }
-  else if (maybeRain) add('Pioggia', 'Pioggia possibile: antivento idrorepellente in tasca o legato in vita');
+  if (rainy) add('Pioggia', race ? 'Niente giacca in gara: cappellino con visiera e, prima del via, un poncho o sacco da buttare' : 'Giacca antipioggia leggera e cappellino con visiera');
+  else if (maybeRain) add('Pioggia', race ? 'Pioggia possibile: cappellino con visiera e un poncho usa e getta per l\'attesa' : 'Pioggia possibile: antivento idrorepellente in tasca o legato in vita');
   if (c.wind != null && c.wind >= 20 && f < 16 && !out.some(o => /antivento|giacca/i.test(o.text))) add('Vento', 'Gilet o giacca antivento');
+  if (race && c.feels < 12) add('Pre-gara', 'Strato usa e getta (maglia vecchia o sacco) per attesa e riscaldamento, da togliere al via');
+  if (race && c.feels < 10 && !out.some(o => o.part === 'Mani')) add('Mani', 'Guanti leggeri economici, da togliere se ti scaldi');
   if (c.night) add('Visibilità', 'È buio: capi riflettenti e luce frontale o da braccio');
   else if (c.cat === 'fog') add('Visibilità', 'Nebbia: colori accesi o riflettenti');
   if (!c.night && (c.cat === 'clear' || c.cat === 'partly') && c.temp >= 14) add('Sole', 'Occhiali da sole e crema solare');
@@ -714,13 +730,14 @@ function renderRunDetail(scroll) {
   const when = runState.today && sel === 0 ? 'Adesso' : d.toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric' }) + ' · ' + fmtHour(hours[sel]);
   const rain = c.wetVotes >= 2 ? 'pioggia probabile' : c.wetVotes === 1 ? 'pioggia possibile' : 'asciutto';
   const feels = Math.abs(c.feels - c.temp) >= 1 ? ` (percepiti ${r0(c.feels)}°)` : '';
-  const { items, notes } = outfit(c);
+  const race = !!store.get(RACE_KEY);
+  const { items, notes } = outfit(c, race);
   $('runDetail').innerHTML = `
     <div class="run-when">${when}</div>
     <div class="run-cond">${emo(c.cat, c.night)} <span>${r0(c.temp)}°${feels} · vento ${c.wind == null ? '–' : r0(c.wind) + ' km/h'} · ${rain}${c.prob != null ? ` (AM ${c.prob}%)` : ''}</span></div>
     <div class="run-list">${items.map(o => `<div class="run-item"><span class="run-part">${o.part}</span><span>${o.text}</span></div>`).join('')}</div>
     ${notes.map(n => `<div class="hint">${n}</div>`).join('')}
-    <div class="hint">Regola usata: vestirsi come se facessero circa 10° in più, perché correndo ci si scalda. Media delle tre fonti.</div>`;
+    <div class="hint">Regola usata: vestirsi come se facessero circa ${race ? '15° in più, perché in gara si corre più forte' : '10° in più, perché correndo ci si scalda'}. Media delle tre fonti.</div>`;
 }
 
 let chartState = null;
@@ -930,6 +947,8 @@ function showSearch(msg) {
 }
 $('btnSearch').onclick = () => $('searchBox').classList.toggle('hidden') || $('q').focus();
 $('btnLocate').onclick = locate;
+$('raceMode').checked = !!store.get(RACE_KEY);
+$('raceMode').onchange = e => { store.set(RACE_KEY, e.target.checked); if (runState && runState.conds) renderRunDetail(); };
 // theme: automatico (segue l'iPhone) → chiaro → scuro
 const THEMES = { auto: ['themeAuto', 'automatico'], light: ['themeLight', 'chiaro'], dark: ['themeDark', 'scuro'] };
 function applyTheme(t) {
